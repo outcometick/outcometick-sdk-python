@@ -295,8 +295,13 @@ class TestSmart(ClientTestCase):
     def test_checksum_mismatch_is_rejected(self):
         SMART_SHA[0] = "0" * 64
         with self.assertRaises(ValueError) as ctx:
-            self.ot.smart_download("2026-10-08")
-        self.assertIn("checksum mismatch for 2026-10-08/top100", str(ctx.exception))
+            self.ot.smart_download("2026-10-08", "top1000")
+        self.assertIn("checksum mismatch for 2026-10-08/top1000", str(ctx.exception))
+
+    def test_no_list_uses_top1000_if_the_plan_has_it_else_its_first(self):
+        for lists, want in ((["top100"], "top100"), (["top100", "top1000"], "top1000"), (["top1000", "top3000", "qualified"], "top1000")):
+            OVERRIDES["/v1/smart/days"] = (200, {"lists": lists, "days": []})
+            self.assertEqual(self.ot.smart_download("2026-10-08")["list"], want)
 
     def test_arguments_are_checked_before_calling_out(self):
         with self.assertRaises(ValueError):

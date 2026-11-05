@@ -22,9 +22,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-__all__ = ("DataClient", "OrderBook", "OutcometickError", "NO_VALUE", "DEFAULT_BASE_URL")
+__all__ = ("DataClient", "OrderBook", "OutcometickError", "NO_VALUE", "DEFAULT_BASE_URL", "SMART_LISTS")
 
 DEFAULT_BASE_URL = "https://outcometick.com"
+
+# The smart-money daily lists; a plan reaches some of them (smart_days names which).
+SMART_LISTS = ("top100", "top1000", "top3000", "qualified")
 
 #: The sentinel that names files with no value for a dimension.
 NO_VALUE = "none"
@@ -239,25 +242,29 @@ class DataClient:
     # -- smart money --------------------------------------------------------
     #
     # Smart-money endpoints require a separate key: data keys receive 403 here
-    # and smart-money keys receive 403 on data endpoints. Daily lists are top100
-    # or top1000 (Top 1000 access). Endpoints return 503 when unavailable for sale.
+    # and smart-money keys receive 403 on data endpoints. Daily lists are top100,
+    # top1000, top3000 or qualified; smart_days() names the ones your plan has. Endpoints return 503 when unavailable for sale.
 
     def smart_days(self):
         """The days this smart-money key may download, newest first, with each list's status."""
         return self._json("/v1/smart/days")
 
-    def smart_download(self, day, list_="top100", verify=True, save_to=None):
+    def smart_download(self, day, list_=None, verify=True, save_to=None):
         """Download one day's smart-money file (a zstd-compressed CSV).
 
         Verified against the sha256 the server sends with the redirect.
 
         :param day:   ``YYYY-MM-DD``; take it from :meth:`smart_days`
-        :param list_: ``top100`` | ``top1000``
+        :param list_: ``top100`` | ``top1000`` | ``top3000`` | ``qualified``; left out,
+                      ``top1000`` if this key's plan has it, otherwise the plan's first list
         """
         if not day:
             raise ValueError("smart_download needs a day")
-        if list_ not in ("top100", "top1000"):
-            raise ValueError("list_ must be 'top100' or 'top1000'")
+        if list_ is not None and list_ not in SMART_LISTS:
+            raise ValueError("list_ must be one of " + ", ".join(SMART_LISTS))
+        if list_ is None:
+            lists = self.smart_days()["lists"]
+            list_ = "top1000" if "top1000" in lists else lists[0]
         payload, expected = self._download_via(
             "/v1/smart/download", {"day": day, "list": list_}, None, f"{day}/{list_}", verify, save_to,
         )

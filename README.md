@@ -5,7 +5,7 @@
   scripts/publish-sdk-repos.mjs and overwritten wholesale on each publish.
   An edit made here survives until the next publish and then disappears.
 
-  Generated from monorepo revision e035dda7a86e04d3656384149e92ba251bc51c95.
+  Generated from monorepo revision 7a1940fc34b9c21492d9c01f133ea7b0b64d7f78.
 -->
 
 # outcometick
@@ -125,9 +125,9 @@ top-ranked Polymarket traders.
 import os
 smart = DataClient(key=os.environ["OT_SMART_KEY"])
 days = smart.smart_days()["days"]                          # newest first
-day = next((d["day"] for d in days if d["lists"].get("top100", {}).get("status") == "published"), None)
+day = next((d["day"] for d in days if d["lists"].get("top1000", {}).get("status") == "published"), None)
 if day:
-    smart.smart_download(day, "top100", save_to="top100.csv.zst")   # verified
+    smart.smart_download(day, "top1000", save_to="top1000.csv.zst")   # verified
 ```
 
 What the lists are and what each column means:

@@ -5,7 +5,7 @@
   scripts/publish-sdk-repos.mjs and overwritten wholesale on each publish.
   An edit made here survives until the next publish and then disappears.
 
-  Generated from monorepo revision 7a1940fc34b9c21492d9c01f133ea7b0b64d7f78.
+  Generated from monorepo revision 8126575a122236de812373ffff14063355e42cb1.
 -->
 
 # outcometick

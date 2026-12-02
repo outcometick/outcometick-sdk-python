@@ -1,7 +1,7 @@
 """Fetch and cache a public sample archive, one real archive day per venue.
 
 GitHub Release assets preserve the archive layout:
-outcometick/polymarket-tick-data-samples and outcometick/predict.fun-data-samples.
+outcometick/polymarket-data-samples and outcometick/predict.fun-data-samples.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import tempfile
 import urllib.request
 
 SAMPLES = {
-    "polymarket": ("https://github.com/outcometick/polymarket-tick-data-samples/releases/latest/download/"
+    "polymarket": ("https://github.com/outcometick/polymarket-data-samples/releases/latest/download/"
                    "polymarket-data-samples.tar.gz", "polymarket-data-samples"),
     "predict": ("https://github.com/outcometick/predict.fun-data-samples/releases/latest/download/"
                 "predict-fun-data-samples.tar.gz", "predict-fun-data-samples"),

@@ -106,6 +106,17 @@ class Cases(unittest.TestCase):
         self.assertEqual(r.report["fee_model"]["mode"], "venue")
         self.assertEqual(r.report["fee_model"]["markets"], {"charged": 1, "known_zero": 0, "unknown": 0})
 
+    def test_on_trade_on_predict_is_refused(self):
+        # Same refusal as the queue: replay does not read Predict.fun trades yet.
+        class OnTrade(Strategy):
+            def on_trade(self, ctx, trade):
+                return None
+
+        with self.assertRaises(BacktestError) as cm:
+            run(OnTrade, build_archive(self.root), venue="predict", assets=["BTC"])
+        self.assertEqual(cm.exception.code, "E_COVERAGE")
+        self.assertIn("Predict.fun trades are not supported in backtests yet", cm.exception.detail)
+
     def test_fok_takes_all_or_nothing(self):
         class Fok(Strategy):
             def on_market_open(self, ctx, market):

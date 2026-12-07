@@ -550,6 +550,10 @@ def _run(manifest, get_class, *, data, venue, assets, days, seed, cache=True, wo
         raise BacktestError("E_DATA", f"{', '.join(unknown)} not in {os.path.abspath(root)} — "
                             f"it holds {available[0]}..{available[-1]}")
     venue = venue or default_venue(archive_venues(root))
+    if str(venue).lower() == "predict" and "on_trade" in manifest["hooks"]:
+        # Same refusal as assertHooksServable in api/lib/backtest-datasets.mjs.
+        raise BacktestError("E_COVERAGE", "Predict.fun trades are not supported in backtests yet, "
+                            "so on_trade would never fire on predict. Remove on_trade, or run on polymarket.")
     asset_list = [str(a).strip().upper() for a in (assets or []) if str(a).strip()]
     scope_assets = asset_list or list(_DEFAULT_ASSETS)
 

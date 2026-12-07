@@ -20,6 +20,7 @@
     "markets",
     "tick_size_change",
     "orderbook",
+    "trades",
     "klines",
     "other"
   ],

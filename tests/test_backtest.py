@@ -451,10 +451,14 @@ class Cases(unittest.TestCase):
         from outcometick.backtest.local import walk
 
         d = os.path.join(self.root, "w")
-        for name in ("b.jsonl", "a.jsonl", "C.jsonl", "_x.jsonl", "c.jsonl"):
-            os.makedirs(d, exist_ok=True)
+        os.makedirs(d)
+        names = ["b.jsonl", "a.jsonl", "C.jsonl", "_x.jsonl", "d.jsonl"]
+        for name in names:
             open(os.path.join(d, name), "w").close()
-        self.assertEqual(walk(d), ["C.jsonl", "_x.jsonl", "a.jsonl", "b.jsonl", "c.jsonl"])
+        if not os.path.exists(os.path.join(d, "c.jsonl")):  # macOS's default filesystem folds case: C.jsonl is it
+            names.append("c.jsonl")
+            open(os.path.join(d, "c.jsonl"), "w").close()
+        self.assertEqual(walk(d), [n for n in ("C.jsonl", "_x.jsonl", "a.jsonl", "b.jsonl", "c.jsonl", "d.jsonl") if n in names])
 
     def test_print_still_works_in_a_notebook(self):
         # The sandbox harness discards print(); the local runner must not.
@@ -823,6 +827,8 @@ class Sweeps(unittest.TestCase):
 
     def test_an_interrupt_just_after_fork_still_kills_and_reaps_the_cell(self):
         import signal
+        # A shell starts a background job with SIGINT ignored; Ctrl-C has to raise here.
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         real_fork, forked = os.fork, []
 
         def fork():
@@ -1409,3 +1415,94 @@ class GenericData(unittest.TestCase):
         with self.assertRaises(BacktestError) as cm:
             run(Wrong, self.Dataset.from_frames([_gamma()], self.frames()), datasets=["book"])
         self.assertIn('"Maybe"', str(cm.exception))
+
+
+@unittest.skipUnless(hasattr(os, "fork") and hasattr(os, "waitid"), "needs fork and waitid")
+class KillGroup(unittest.TestCase):
+    """macOS answers EPERM for a group nothing in which can be signalled."""
+
+    def _group(self, body):
+        pid = os.fork()
+        if pid == 0:
+            try:
+                os.setpgid(0, 0)
+                body()
+            finally:
+                os._exit(0)
+        try:
+            os.setpgid(pid, pid)
+        except OSError:
+            pass
+        self.addCleanup(os.waitpid, pid, 0)
+        return pid
+
+    def test_a_group_of_exited_processes_is_gone_not_an_error(self):
+        from outcometick.backtest.sweep import _group_alive, _kill_group
+
+        pid = self._group(lambda: None)
+        os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)  # exited, not reaped: the sweep's state
+        self.assertFalse(_group_alive(pid))
+        _kill_group(pid)
+
+    def test_a_live_group_that_cannot_be_signalled_is_a_failed_cleanup(self):
+        import signal
+        import time
+        mod = sys.modules["outcometick.backtest.sweep"]  # the package exports the function under that name
+
+        pid = self._group(lambda: time.sleep(60))
+        self.addCleanup(os.kill, pid, signal.SIGKILL)
+        self.assertTrue(mod._group_alive(pid))
+        killpg = os.killpg
+
+        def denied(*a):
+            raise PermissionError(1, "Operation not permitted")
+        os.killpg = denied
+        try:
+            with self.assertRaises(PermissionError):
+                mod._kill_group(pid)
+        finally:
+            os.killpg = killpg
+
+    def test_a_group_that_cannot_be_killed_does_not_spare_the_others(self):
+        import signal
+        import time
+        mod = sys.modules["outcometick.backtest.sweep"]
+        real, seen = mod._kill_group, []
+
+        def kill(pid):
+            seen.append(pid)
+            if pid == seen[0]:
+                raise PermissionError(1, "Operation not permitted")
+            real(pid)
+        mod._kill_group = kill
+        try:
+            with self.assertRaises(PermissionError):
+                # Cell 0 answers at once and its group "cannot be killed"; the other two are still running.
+                mod._forked(lambda p: p and time.sleep(60), [0, 1, 2], 3, lambda: None, None)
+        finally:
+            mod._kill_group = real
+            for pid in set(seen):
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+        others = set(seen) - {seen[0]}
+        self.assertEqual(len(others), 2)
+        for pid in others:
+            with self.assertRaises(ChildProcessError):  # killed and reaped by the sweep
+                os.waitpid(pid, os.WNOHANG)
+
+    def test_an_unreadable_process_table_counts_as_alive(self):
+        mod = sys.modules["outcometick.backtest.sweep"]  # the package exports the function under that name
+
+        run_ps = mod.subprocess.run
+
+        for error in (FileNotFoundError("ps"), mod.subprocess.TimeoutExpired("ps", 10)):
+            def broken(*a, **k):
+                self.assertLessEqual(k.get("timeout", 1e9), 10)  # a stuck ps must not hold the cleanup
+                raise error
+            mod.subprocess.run = broken
+            try:
+                self.assertTrue(mod._group_alive(os.getpid()))
+            finally:
+                mod.subprocess.run = run_ps

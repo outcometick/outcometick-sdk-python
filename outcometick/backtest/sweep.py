@@ -19,6 +19,8 @@ import os
 import pickle
 import shutil
 import signal
+import subprocess
+import sys
 import tempfile
 import threading
 
@@ -210,11 +212,19 @@ def _forked(run_cell, params, workers, state, before):
             accepted.append(metrics)
     finally:
         # None of these has been reaped, so each group id is still theirs.
+        # A group that cannot be killed must not spare the others.
+        failed, stuck = None, set()
         for pid in running.values():
-            _kill_group(pid)
+            try:
+                _kill_group(pid)
+            except OSError as exc:
+                failed = failed or exc
+                stuck.add(pid)
         for pid in running.values():
-            os.waitpid(pid, 0)
+            os.waitpid(pid, os.WNOHANG if pid in stuck else 0)
         shutil.rmtree(out_dir, ignore_errors=True)
+        if failed is not None:
+            raise failed
     return accepted
 
 
@@ -225,6 +235,25 @@ def _kill_group(pid):
         os.killpg(pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+    except PermissionError:
+        # macOS and the BSDs answer EPERM, not success, when nothing in the
+        # group can be signalled. Here that is normally a group holding only
+        # exited processes not yet reaped; a live one this user may not kill
+        # is still a failed cleanup.
+        if sys.platform.startswith("linux") or _group_alive(pid):
+            raise
+
+
+def _group_alive(pgid):
+    """Whether a process of the group still runs. Unknown counts as yes."""
+    # ps: nothing in the standard library lists a process group.
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pgid=,stat="], capture_output=True, text=True, check=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return True
+    rows = (line.split() for line in out.splitlines())
+    return any(len(r) == 2 and r[0] == str(pgid) and not r[1].startswith("Z") for r in rows)
 
 
 def sweep(strategy, data, grid, *, metric="net_pnl", maximize=None, holdout=0.0, top=3, days=None, params=None,

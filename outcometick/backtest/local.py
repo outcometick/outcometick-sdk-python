@@ -90,12 +90,18 @@ def _rows(fh, is_csv):
             yield row
 
 
+def _replayed(rel: str) -> bool:
+    # Kalshi files are downloadable but not replayed: they must neither add days
+    # nor vote on the venue (cli/local-data.mjs does the same)
+    return not rel.replace("\\", "/").startswith("data/kalshi/")
+
+
 def local_days(root: str) -> list:
-    return sorted({d for d in (day_of_path(r) for r in walk(root)) if d})
+    return sorted({d for d in (day_of_path(r) for r in walk(root) if _replayed(r)) if d})
 
 
 def archive_venues(root: str) -> set:
-    return {classify_path(r)["venue"] for r in walk(root) if classify_path(r)["dataset"] != "other"}
+    return {classify_path(r)["venue"] for r in walk(root) if _replayed(r) and classify_path(r)["dataset"] != "other"}
 
 
 def default_venue(venues: set) -> str:

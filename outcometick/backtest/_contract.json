@@ -21,6 +21,8 @@
     "tick_size_change",
     "orderbook",
     "trades",
+    "index",
+    "gaps",
     "klines",
     "other"
   ],

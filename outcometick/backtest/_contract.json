@@ -241,5 +241,15 @@
     "archiveRetentionDays": 7
   },
   "sandbox_image_tag": "1.27.0",
-  "decode_semantics": 1
+  "decode_semantics": 2,
+  "venue_halts": {
+    "polymarket": [
+      {
+        "from_ms": 1797228180000,
+        "to_ms": 1797235722000,
+        "why": "Polymarket exchange halted for scheduled maintenance (2026-12-14 06:03:00–08:08:42 UTC): no trading was possible"
+      }
+    ],
+    "predict": []
+  }
 }

@@ -17,6 +17,17 @@ OUTCOME_TIE = "TIE"
 OUTCOMES = ("UP", "DOWN", OUTCOME_TIE)
 
 _BOOK_CAPTURE = CONTRACT["book_capture"]
+_VENUE_HALTS = CONTRACT["venue_halts"]
+
+
+def _venue_halt_for(venue, open_ms, close_ms):
+    """venueHaltFor in api/lib/backtest-contract.mjs: the halt reason, or None."""
+    if open_ms is None or close_ms is None:
+        return None
+    for h in _VENUE_HALTS.get(venue) or []:
+        if open_ms < h["to_ms"] and close_ms > h["from_ms"]:
+            return h["why"]
+    return None
 
 
 def _coalesce(*vals):
@@ -124,6 +135,7 @@ def _polymarket_record(row):
         # it; Predict records keep []. Same rule as runner/events.mjs upDownPair.
         "token_ids": _up_down_pair(token_ids),
         "fee": _fee_of(row),
+        "venue": "polymarket",
         "raw": row,
     }
 
@@ -148,6 +160,7 @@ def _predict_record(row):
         "stream": None if feed is None else "prices",
         "price_feed_id": feed,
         "token_ids": [],
+        "venue": "predict",
         "raw": row,
     }
 
@@ -428,6 +441,10 @@ def market_unusable(market, in_window):
         return "settlement stream could not be resolved"
     if market.get("outcome") not in OUTCOMES:
         return "outcome could not be read"
+    # The venue itself was not trading: a replayed fill here could not have happened.
+    halt = _venue_halt_for(market.get("venue"), market.get("open_ts_ms"), market.get("close_ts_ms"))
+    if halt:
+        return halt
     if not in_window or not any(e.get("kind") != "trade" for e in in_window):
         return "no events inside the market window"
     if not any(e.get("kind") == "tick" for e in in_window):

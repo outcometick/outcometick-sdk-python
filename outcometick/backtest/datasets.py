@@ -91,7 +91,8 @@ def uncaptured_range(venue: str, dataset: str, frm: str, to: str):
     if bad_from:
         return {"from": bad_from, "to": bad_to}
     if w.get("to") and to > w["to"]:
-        return {"from": _shift_day(w["to"], 1), "to": to}
+        # a request wholly after the window's end reports its own range, not from the end
+        return {"from": max(frm, _shift_day(w["to"], 1)), "to": to}
     return None
 
 

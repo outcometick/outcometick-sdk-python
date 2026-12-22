@@ -117,6 +117,52 @@ class Cases(unittest.TestCase):
         self.assertEqual(cm.exception.code, "E_COVERAGE")
         self.assertIn("Predict.fun trades are not supported in backtests yet", cm.exception.detail)
 
+    def test_spot_and_derived_window_matches_the_queue(self):
+        # Same refusals and words as assertOptInCoverage (runner/spot-dataset.test.mjs).
+        import outcometick.backtest as bt
+        check = bt._assert_opt_in_coverage
+        check(["settlement", "spot"], "polymarket", "2026-12-01", "2026-12-20")
+        check(["settlement", "book", "bbo", "trades"], "polymarket", "2026-12-21", "2026-12-25")
+        with self.assertRaises(BacktestError) as cm:
+            check(["spot"], "polymarket", "2026-12-15", "2026-12-25")
+        self.assertEqual(cm.exception.code, "E_COVERAGE")
+        self.assertIn("spot is not captured for 2026-12-21..2026-12-25 on polymarket (captured from", cm.exception.detail)
+        self.assertIn("to 2026-12-20)", cm.exception.detail)
+        with self.assertRaises(BacktestError) as cm:
+            check(["spot"], "polymarket", "2026-12-25", "2026-12-25")
+        self.assertIn("spot is not captured for 2026-12-25..2026-12-25 on polymarket", cm.exception.detail)
+        with self.assertRaises(BacktestError) as cm:
+            check(["twap60s:derived"], "polymarket", "2026-12-19", "2026-12-22")
+        self.assertEqual(cm.exception.detail,
+                         "twap60s:derived is derived from prices, which is not captured for 2026-12-21..2026-12-22 on polymarket")
+        with self.assertRaises(BacktestError):
+            check(["spot"], "predict", "2026-12-01", "2026-12-02")
+        # Predict.fun has no spot window: its derived TWAPs follow its prices, as before
+        check(["twap60s:derived"], "predict", "2026-12-01", "2026-12-25")
+
+    def test_local_days_per_venue(self):
+        # The spot window check uses the chosen venue's days only (mirror of localDays(root, venue)).
+        from outcometick.backtest.local import local_days
+        root = tempfile.mkdtemp()
+        try:
+            for rel in ("data/polymarket/daily/markets/BTC/BTC-5m-markets-2026-12-10.jsonl.gz",
+                        "data/predict-fun/markets/predict-markets-2026-12-22.jsonl.gz",
+                        "notes-2026-12-23.txt"):
+                os.makedirs(os.path.join(root, os.path.dirname(rel)), exist_ok=True)
+                open(os.path.join(root, rel), "wb").close()
+            pm = local_days(root, "polymarket")
+            self.assertTrue(pm and all(d <= "2026-12-20" for d in pm), pm)
+            self.assertTrue(any(d >= "2026-12-22" for d in local_days(root)))
+            eth = os.path.join(root, "data/polymarket/daily/markets/ETH")
+            os.makedirs(eth, exist_ok=True)
+            open(os.path.join(eth, "ETH-5m-markets-2026-12-22.jsonl.gz"), "wb").close()
+            btc = local_days(root, "polymarket", ["BTC"])
+            self.assertIn("2026-12-10", btc)
+            self.assertTrue(all(d <= "2026-12-20" for d in btc), btc)
+            self.assertTrue(any(d >= "2026-12-21" for d in local_days(root, "polymarket")))
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_fok_takes_all_or_nothing(self):
         class Fok(Strategy):
             def on_market_open(self, ctx, market):

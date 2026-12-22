@@ -96,8 +96,22 @@ def _replayed(rel: str) -> bool:
     return not rel.replace("\\", "/").startswith("data/kalshi/")
 
 
-def local_days(root: str) -> list:
-    return sorted({d for d in (day_of_path(r) for r in walk(root) if _replayed(r)) if d})
+def local_days(root: str, venue: str | None = None, assets=()) -> list:
+    # with venue: that venue's archive days only (not other files), as archive_venues;
+    # with assets too: only files of those assets (a file without an asset stays)
+    want = {str(a).upper() for a in assets}
+
+    def keep(r):
+        if not _replayed(r):
+            return False
+        if venue is None:
+            return True
+        m = classify_path(r)
+        if m["venue"] != venue or m["dataset"] == "other":
+            return False
+        return not (want and m.get("asset") and str(m["asset"]).upper() not in want)
+
+    return sorted({d for d in (day_of_path(r) for r in walk(root) if keep(r)) if d})
 
 
 def archive_venues(root: str) -> set:

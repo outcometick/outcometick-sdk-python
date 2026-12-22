@@ -102,7 +102,7 @@
       },
       "spot": {
         "from": "2026-06-08",
-        "to": null
+        "to": "2026-12-20"
       },
       "trades": {
         "from": "2026-06-08",
@@ -172,17 +172,22 @@
   "derived_datasets": {
     "twap60s:derived": {
       "from": "prices",
+      "coverageFrom": "spot",
       "produces": "twap60s",
       "lookbackSeconds": 60
     },
     "twap30s:derived": {
       "from": "prices",
+      "coverageFrom": "spot",
       "produces": "twap30s",
       "lookbackSeconds": 30
     }
   },
   "degrading_datasets": [
     "bbo"
+  ],
+  "opt_in_datasets": [
+    "spot"
   ],
   "implied_datasets": {
     "bbo": "book"

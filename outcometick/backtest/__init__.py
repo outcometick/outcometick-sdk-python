@@ -39,6 +39,7 @@ from ._contract import CONTRACT
 from .datasets import (
     ManifestError, engine_policy_for, with_implied_datasets, normalize_feed_latency, normalize_fok, normalize_intervals, normalize_maker_rebate,
     normalize_mirror_depth, normalize_order_rules, normalize_queue_model, normalize_quote_guard, normalize_record_ms, resting_policy_for,
+    uncaptured_range,
 )
 from .decode import BookThrottle, bbo_coverage, build_coverage, count_market_days, count_streams, sort_markets_for_replay
 from .feed import _dumps as _feed_dumps, market_lines, session_lines
@@ -515,6 +516,31 @@ def _cache_root(cache):
     return os.path.join(base, "outcometick", "decoded")
 
 
+def _assert_opt_in_coverage(datasets, venue, frm, to):
+    """Mirror of assertOptInCoverage (api/lib/backtest-datasets.mjs): the hosted
+    queue's E_COVERAGE for opt-in and derived streams, same messages."""
+    v = str(venue).lower()
+    for ds in datasets or []:
+        derived = CONTRACT["derived_datasets"].get(ds)
+        if derived:
+            src = derived["from"]
+            cov = derived.get("coverageFrom")
+            windows = CONTRACT["capture_windows"].get(v, {})
+            gap = uncaptured_range(v, cov if cov and cov in windows else src, frm, to)
+            if gap:
+                raise BacktestError("E_COVERAGE", f"{ds} is derived from {src}, "
+                                    f"which is not captured for {gap['from']}..{gap['to'] or gap['from']} on {venue}")
+            continue
+        if ds not in CONTRACT["opt_in_datasets"]:
+            continue
+        gap = uncaptured_range(v, ds, frm, to)
+        if gap:
+            w = CONTRACT["capture_windows"].get(v, {}).get(ds)
+            span = f" (captured from {w['from']}{' to ' + w['to'] if w.get('to') else ''})" if w else ""
+            raise BacktestError("E_COVERAGE", f"{ds} is not captured for {gap['from']}..{gap['to'] or gap['from']} on {venue}"
+                                f"{span}. Use settlement, or a :derived stream if you specifically want today's rules on older dates.")
+
+
 def _run(manifest, get_class, *, data, venue, assets, days, seed, cache=True, workers=None,
          mark_max_age_ms=None, book_throttle=None, source_files=None, fee_bps_override=None) -> Result:
     if book_throttle is not None and not isinstance(book_throttle, bool):
@@ -555,6 +581,11 @@ def _run(manifest, get_class, *, data, venue, assets, days, seed, cache=True, wo
         raise BacktestError("E_COVERAGE", "Predict.fun trades are not supported in backtests yet, "
                             "so on_trade would never fire on predict. Remove on_trade, or run on polymarket.")
     asset_list = [str(a).strip().upper() for a in (assets or []) if str(a).strip()]
+    # only the days this run replays: this venue's (and, with assets, those assets') archive days
+    venue_days = set(local_days(root, str(venue).lower(), asset_list))
+    own_days = [d for d in want_days if d in venue_days]
+    if own_days:
+        _assert_opt_in_coverage(manifest["datasets"], venue, own_days[0], own_days[-1])
     scope_assets = asset_list or list(_DEFAULT_ASSETS)
 
     cache_root = _cache_root(cache)

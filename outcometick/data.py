@@ -3,8 +3,9 @@
     from outcometick.data import DataClient
 
     ot = DataClient()                                    # key from OT_KEY
-    res = ot.files(asset=["btc", "eth"], dataset="prices")
-    ot.download(res["files"][0], save_to="btc.csv.gz")   # verifies the checksum
+    res = ot.files(venue="polymarket", asset="btc", dataset="twap60s")
+    if res["files"]:
+        ot.download(res["files"][0], save_to="btc.csv.gz")   # verifies the checksum
 
 Separate from the strategy SDK: the sandbox has no network and rejects this
 import. Uses the standard library. The API contract is defined in

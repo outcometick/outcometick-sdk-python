@@ -1,6 +1,6 @@
 [project]
 name = "outcometick"
-version = "3.1.7"
+version = "3.2.0"
 description = "Strategy SDK and local backtester for Polymarket and Predict.fun, and a data client that also covers Kalshi"
 readme = "README.md"
 # Deliberately looser than the sandbox, which pins 3.14.
@@ -12,6 +12,9 @@ readme = "README.md"
 # it can actually be enforced.
 requires-python = ">=3.10"
 license = { text = "MIT" }
+
+[project.optional-dependencies]
+live = ["websockets>=13"]
 
 [project.urls]
 Documentation = "https://outcometick.com/docs/sdk"

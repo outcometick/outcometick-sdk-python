@@ -5,7 +5,7 @@
   scripts/publish-sdk-repos.mjs and overwritten wholesale on each publish.
   An edit made here survives until the next publish and then disappears.
 
-  Generated from monorepo revision 946f5aab45ea7a13b6e9005f1f8171f978a05bb6.
+  Generated from monorepo revision 8ffc30862bed49adf165ddf12c029573d45f8810.
 -->
 
 # outcometick
@@ -164,3 +164,30 @@ Full reference: https://outcometick.com/docs/sdk
 - [SDK reference](https://outcometick.com/docs/sdk) — manifest, hooks, `ctx`, limits
 - [Data API](https://outcometick.com/docs) — the archive these strategies read
 - [Discord](https://discord.gg/ZDMqkptwm5) (English and 中文) and [Telegram](https://t.me/+TcK_hJOzOz5mZTk1) — questions and strategy talk
+
+## Live stream
+
+Order books, best prices and trades over WebSocket, with a live-stream key. A key is for one
+venue (`polymarket`, `predict` or `kalshi`); name it and the client finds that venue's servers,
+moves to another one when a connection is lost and rebuilds its books. Needs
+`pip install 'outcometick[live]'`.
+
+```python
+import asyncio
+from outcometick.live import LiveStream
+
+async def main():
+    live = LiveStream(venue="polymarket")                         # key from OT_LIVE_KEY
+    async for m in live.stream(assets=["BTC"], intervals=["5m"], channels=["book", "trades"]):
+        if m["type"] in ("snapshot", "delta"):
+            book = live.books[m["market"]]
+            print(book.market, book.bids()[:1], book.asks()[:1])
+        elif m["type"] in ("trade", "disconnected", "error"):
+            print(m)
+
+asyncio.run(main())
+```
+
+It raises `StreamRefused` when the key is refused or ended. Trades during a disconnection are
+not sent again. With several programs on one key, give each its own fixed `client_id`, or
+restarting one can end another.

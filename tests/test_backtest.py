@@ -121,20 +121,15 @@ class Cases(unittest.TestCase):
         # Same refusals and words as assertOptInCoverage (runner/spot-dataset.test.mjs).
         import outcometick.backtest as bt
         check = bt._assert_opt_in_coverage
+        # the 2026-12-21..25 span was restored from Chainlink's history: the window is open again
         check(["settlement", "spot"], "polymarket", "2026-12-01", "2026-12-20")
         check(["settlement", "book", "bbo", "trades"], "polymarket", "2026-12-21", "2026-12-25")
+        check(["spot"], "polymarket", "2026-12-15", "2026-12-25")
+        check(["twap60s:derived"], "polymarket", "2026-12-19", "2026-12-22")
         with self.assertRaises(BacktestError) as cm:
-            check(["spot"], "polymarket", "2026-12-15", "2026-12-25")
+            check(["spot"], "polymarket", "2026-06-01", "2026-06-02")
         self.assertEqual(cm.exception.code, "E_COVERAGE")
-        self.assertIn("spot is not captured for 2026-12-21..2026-12-25 on polymarket (captured from", cm.exception.detail)
-        self.assertIn("to 2026-12-20)", cm.exception.detail)
-        with self.assertRaises(BacktestError) as cm:
-            check(["spot"], "polymarket", "2026-12-25", "2026-12-25")
-        self.assertIn("spot is not captured for 2026-12-25..2026-12-25 on polymarket", cm.exception.detail)
-        with self.assertRaises(BacktestError) as cm:
-            check(["twap60s:derived"], "polymarket", "2026-12-19", "2026-12-22")
-        self.assertEqual(cm.exception.detail,
-                         "twap60s:derived is derived from prices, which is not captured for 2026-12-21..2026-12-22 on polymarket")
+        self.assertIn("spot is not captured for 2026-06-01", cm.exception.detail)
         with self.assertRaises(BacktestError):
             check(["spot"], "predict", "2026-12-01", "2026-12-02")
         # Predict.fun has no spot window: its derived TWAPs follow its prices, as before

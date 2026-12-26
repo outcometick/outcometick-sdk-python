@@ -1,6 +1,6 @@
 [project]
 name = "outcometick"
-version = "3.2.0"
+version = "3.2.1"
 description = "Strategy SDK and local backtester for Polymarket and Predict.fun, and a data client that also covers Kalshi"
 readme = "README.md"
 # Deliberately looser than the sandbox, which pins 3.14.

@@ -5,7 +5,7 @@
   scripts/publish-sdk-repos.mjs and overwritten wholesale on each publish.
   An edit made here survives until the next publish and then disappears.
 
-  Generated from monorepo revision 8ffc30862bed49adf165ddf12c029573d45f8810.
+  Generated from monorepo revision bfe8fcda460908b4ebe841c80df10192e49233bb.
 -->
 
 # outcometick
@@ -173,11 +173,12 @@ moves to another one when a connection is lost and rebuilds its books. Needs
 `pip install 'outcometick[live]'`.
 
 ```python
-import asyncio
+import asyncio, os
 from outcometick.live import LiveStream
 
 async def main():
-    live = LiveStream(venue="polymarket")                         # key from OT_LIVE_KEY
+    # export OT_LIVE_KEY=lk_...   (your live stream key; keep it out of the code)
+    live = LiveStream(venue="polymarket", key=os.environ["OT_LIVE_KEY"])
     async for m in live.stream(assets=["BTC"], intervals=["5m"], channels=["book", "trades"]):
         if m["type"] in ("snapshot", "delta"):
             book = live.books[m["market"]]
